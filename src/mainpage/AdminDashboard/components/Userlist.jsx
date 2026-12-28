@@ -1,234 +1,197 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
+import PageSpinner from "../../../components/ui/PageSpinner";
+import EmptyState from "../../../components/ui/EmptyState";
+import ErrorAlert from "../../../components/ui/ErrorAlert";
+import AppPagination from "../../../components/ui/AppPagination";
+import BsModal from "../../../components/ui/BsModal";
 import { apiFetch } from "../../../api";
 
+const emptyUser = {
+  member_id: "",
+  email: "",
+  roles: "user",
+  username: "",
+};
+
 const Userlist = () => {
-  const [currentPage, setCurrentPage] = useState(0); // หน้าปัจจุบัน
-  const itemsPerPage = 10; // จำนวนงานต่อหน้า
-
   const [users, setUsers] = useState([]);
-
-  const pageCount = Math.ceil(users.length / itemsPerPage); // จำนวนหน้า
-  
-  const [editedUser, setEditedUser] = useState({
-    member_id: "",
-    email: "",
-    roles: "",
-    username: "",
-  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [currentPage, setCurrentPage] = useState(0);
+  const [editedUser, setEditedUser] = useState(emptyUser);
+  const [showEdit, setShowEdit] = useState(false);
+  const itemsPerPage = 10;
+  const pageCount = Math.ceil(users.length / itemsPerPage);
+  const pageUsers = users.slice(currentPage * itemsPerPage, (currentPage + 1) * itemsPerPage);
 
   useEffect(() => {
     apiFetch("/member")
-      .then((response) => response.json())
-      .then((data) => {
-        setUsers(data);
-      });
+      .then((response) => {
+        if (!response.ok) throw new Error("โหลดรายชื่อสมาชิกไม่สำเร็จ");
+        return response.json();
+      })
+      .then((data) => setUsers(Array.isArray(data) ? data : []))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
-
-  const handleEditClick = (user) => {
-    setEditedUser(user);
-  };
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setEditedUser({ ...editedUser, [name]: value });
-  };
 
   const handleDeleteClick = (user) => {
     window.Swal.fire({
-      title: "คุณต้องการลบสมาชิกนี้ใช่หรือไม่?",
+      title: "ต้องการลบสมาชิกนี้หรือไม่?",
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "ใช่",
-      cancelButtonText: "ไม่",
+      confirmButtonText: "ลบสมาชิก",
+      cancelButtonText: "ยกเลิก",
     }).then((result) => {
-      if (result.isConfirmed) {
-        apiFetch(`/member/${user.member_id}`, {
-          method: "DELETE",
-        })
-          .then((response) => {
-            if (response.status === 204) {
-              // ลบสมาชิกสำเร็จ
-              // อัปเดตรายการสมาชิกหลังจากลบสมาชิก
-              const updatedUsers = users.filter(
-                (u) => u.member_id !== user.member_id
-              );
-              setUsers(updatedUsers);
-              window.Swal.fire({
-                icon: "success",
-                title: "Delete Success",
-              });
-            } else if (response.status === 404) {
-              // ไม่พบสมาชิก
-              window.Swal.fire({
-                icon: "error",
-                title: "Member not found",
-              });
-            } else {
-              // อื่นๆ ที่เกิดข้อผิดพลาด
-              window.Swal.fire({
-                icon: "error",
-                title: "Delete Error",
-              });
-            }
-          })
-          .catch((error) => {
-            console.error("Error deleting member: " + error);
-          });
-      }
+      if (!result.isConfirmed) return;
+      apiFetch(`/member/${user.member_id}`, { method: "DELETE" }).then((response) => {
+        if (response.status === 204 || response.ok) {
+          setUsers((current) => current.filter((item) => item.member_id !== user.member_id));
+          window.Swal.fire({ icon: "success", title: "ลบสมาชิกสำเร็จ" });
+        } else {
+          window.Swal.fire({ icon: "error", title: "ลบสมาชิกไม่สำเร็จ" });
+        }
+      });
     });
   };
+
   const handleUpdateClick = () => {
-    window.Swal.fire({
-      icon: "success",
-      title: "Update Success",
-    });
     apiFetch(`/member/${editedUser.member_id}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(editedUser),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        username: editedUser.username,
+        email: editedUser.email,
+        roles: editedUser.roles,
+      }),
     })
-      .then((response) => response.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("บันทึกสมาชิกไม่สำเร็จ");
+        return response.json();
+      })
       .then(() => {
-        // อัปเดตข้อมูลในรายการผู้ใช้หลังจากอัปเดตสำเร็
-        const updatedUsers = users.map((user) =>
-          user.member_id === editedUser.member_id ? editedUser : user
+        setUsers((current) =>
+          current.map((user) => (user.member_id === editedUser.member_id ? editedUser : user))
         );
-        setUsers(updatedUsers);
-        setEditedUser({
-          member_id: "",
-          email: "",
-          roles: "",
-          username: "",
-        });
-      });
+        setShowEdit(false);
+        window.Swal.fire({ icon: "success", title: "บันทึกสมาชิกสำเร็จ" });
+      })
+      .catch((err) => window.Swal.fire({ icon: "error", title: err.message }));
+  };
+
+  const roleBadge = (role) => {
+    if (role === "admin") return "text-bg-danger";
+    if (String(role).startsWith("tech")) return "text-bg-primary";
+    return "text-bg-secondary";
   };
 
   return (
-    <div className="useredit-con container-fluid">
-      <div className="container">
-         <br />
-            <form>
-              <h2>แก้ไขข้อมูลผู้ใช้</h2>
-              <div className="form-group">
-                <label>ID:</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="member_id"
-                  value={editedUser.member_id}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <div className="form-group">
-                <label>Email:</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="email"
-                  value={editedUser.email}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <div className="form-group">
-                <label>Role:</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="roles"
-                  value={editedUser.roles}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <div className="form-group">
-                <label>Username:</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  name="username"
-                  value={editedUser.username}
-                  onChange={handleInputChange}
-                />
-              </div>
-              <br />
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleUpdateClick}
-              >
-                Update
-              </button>
-
-            </form>
-          <br />
-
-          <h2>รายการสมาชิก</h2>
-        
-          <div class="table-responsive">
-            <table
-                className="table table-bordered"
-                style={{ width: "100%", textAlign: "center" }}
-              >
-                <thead>
-                  <tr>
-                    <th scope="col">ID</th>
-                    <th scope="col">Email</th>
-                    <th scope="col">Role</th>
-                    <th scope="col">Username</th>
-                    <th scope="col" colSpan={"2"}>
-                      Action
-                    </th>
+    <div>
+      <h1 className="h3 mb-3">รายการสมาชิก</h1>
+      <ErrorAlert message={error} />
+      {loading ? (
+        <PageSpinner />
+      ) : users.length === 0 ? (
+        <EmptyState title="ยังไม่มีสมาชิก" />
+      ) : (
+        <>
+          <div className="table-responsive bg-white rounded shadow-sm">
+            <table className="table table-hover table-striped align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>รหัส</th>
+                  <th>อีเมล</th>
+                  <th>สิทธิ์</th>
+                  <th>ชื่อผู้ใช้</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageUsers.map((user) => (
+                  <tr key={user.member_id}>
+                    <td>{user.member_id}</td>
+                    <td>{user.email}</td>
+                    <td>
+                      <span className={`badge ${roleBadge(user.roles)}`}>{user.roles}</span>
+                    </td>
+                    <td>{user.username}</td>
+                    <td>
+                      <div className="d-flex gap-2">
+                        <button
+                          className="btn btn-outline-primary btn-sm text-nowrap"
+                          onClick={() => {
+                            setEditedUser(user);
+                            setShowEdit(true);
+                          }}
+                        >
+                          แก้ไข
+                        </button>
+                        <button
+                          className="btn btn-outline-danger btn-sm text-nowrap"
+                          onClick={() => handleDeleteClick(user)}
+                        >
+                          ลบ
+                        </button>
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                {users
-                    .slice(currentPage * itemsPerPage, (currentPage + 1) * itemsPerPage)
-                    .map((user) => (
-                      <tr key={user.member_id}>
-                        <td>{user.member_id}</td>
-                        <td>{user.email}</td>
-                        <td>{user.roles}</td>
-                        <td>{user.username}</td>
-                        <td>
-                          <button
-                            className="btn btn-success"
-                            onClick={() => handleEditClick(user)}
-                          >
-                            Edit
-                          </button>
-                        </td>
-                        <td>
-                          <button
-                            className="btn btn-danger"
-                            onClick={() => handleDeleteClick(user)}
-                          >
-                            Delete
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
-
-          </div>
-          <br/>
-
-          <ul className="pagination float-end">
-                <li className="page-item">
-                  <button className="page-link" onClick={() => setCurrentPage(currentPage - 1)}>ก่อนหน้า</button>
-                </li> 
-                {Array.from({ length: pageCount }, (_, i) => (
-                  <li key={i} className={`page-item ${currentPage === i ? 'active' : ''}`}>
-                    <button className="page-link" onClick={() => setCurrentPage(i)}>{i + 1}</button>
-                  </li>
                 ))}
-                <li className="page-item">
-                <button className="page-link" onClick={() => setCurrentPage(currentPage + 1)}>ถัดไป</button>
-              </li>
-            </ul>
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-3">
+            <AppPagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
+          </div>
+        </>
+      )}
+
+      <BsModal
+        show={showEdit}
+        title="แก้ไขข้อมูลสมาชิก"
+        onClose={() => setShowEdit(false)}
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowEdit(false)}>
+              ปิด
+            </button>
+            <button type="button" className="btn btn-warning" onClick={handleUpdateClick}>
+              บันทึก
+            </button>
+          </>
+        }
+      >
+        <div className="mb-3">
+          <label className="form-label">ชื่อผู้ใช้</label>
+          <input
+            className="form-control"
+            value={editedUser.username || ""}
+            onChange={(e) => setEditedUser({ ...editedUser, username: e.target.value })}
+          />
         </div>
-          
+        <div className="mb-3">
+          <label className="form-label">อีเมล</label>
+          <input
+            className="form-control"
+            value={editedUser.email || ""}
+            onChange={(e) => setEditedUser({ ...editedUser, email: e.target.value })}
+          />
+        </div>
+        <div className="mb-0">
+          <label className="form-label">สิทธิ์</label>
+          <select
+            className="form-select"
+            value={editedUser.roles || "user"}
+            onChange={(e) => setEditedUser({ ...editedUser, roles: e.target.value })}
+          >
+            <option value="user">user</option>
+            <option value="tech">tech</option>
+            <option value="admin">admin</option>
+            {editedUser.roles && !["user", "tech", "admin"].includes(editedUser.roles) ? (
+              <option value={editedUser.roles}>{editedUser.roles}</option>
+            ) : null}
+          </select>
+        </div>
+      </BsModal>
     </div>
   );
 };

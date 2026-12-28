@@ -1,234 +1,92 @@
 import React from "react";
-import "../styles/Requestlist.css";
 import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
+
+const catalog = [
+  {
+    title: "บริการแนะนำ",
+    items: [
+      { image: require("../Photo/Smart Home.jpg"), name: "Smart Home อุปกรณ์พร้อมติดตั้ง", price: "฿5000" },
+      { image: require("../Photo/s2.jpg"), name: "ฉีดพ่นน้ำยาฆ่าเชื้อ", price: "฿1990" },
+    ],
+  },
+  {
+    title: "บริการล้าง ทำความสะอาด",
+    items: [
+      { image: require("../Photo/s3.jpg"), name: "ล้างแอร์", price: "฿650" },
+      { image: require("../Photo/s4.jpg"), name: "ล้างเครื่องซักผ้า", price: "฿890" },
+    ],
+  },
+  {
+    title: "กำจัดไรฝุ่น และฆ่าเชื้อ",
+    items: [
+      { image: require("../Photo/s5.jpg"), name: "กำจัดไรฝุ่นบนที่นอน-โซฟา", price: "฿1390" },
+      { image: require("../Photo/s6.jpg"), name: "กำจัดคราบเปื้อน ซักที่นอน-โซฟา", price: "฿1890" },
+    ],
+  },
+  {
+    title: "อุปกรณ์คอมพิวเตอร์",
+    items: [
+      { image: require("../Photo/s7.jpg"), name: "ติดตั้งและแก้ไขปัญหาเครื่อง MAC", price: "฿1605" },
+      { image: require("../Photo/s7.jpg"), name: "โอนย้ายข้อมูล (Backup) เครื่อง MAC", price: "฿2140" },
+    ],
+  },
+  {
+    title: "อุปกรณ์ Smart Home",
+    items: [
+      { image: require("../Photo/Smart Home.jpg"), name: "Smart Home อุปกรณ์พร้อมติดตั้ง", price: "฿15000" },
+    ],
+  },
+];
 
 const Requestlist = () => {
   return (
     <>
-    <Navbar />
-      <div className="container-fluid bkg ">
-
-      <div className="container"> 
-          <div className="request-container">
-            <br />
-            <br />
-          <img className="request-banner" src={require("../Photo/HOMEMA.png")} alt="" />
-
-
-             <Link to="/mainproblem" className="btn btn-warning btn-lg ts" style={{width:"50%"}}>
-              
-              <p style={{color:"black"}}>
-                  <i className="fa-solid fa-plus"> </i> แจ้งงานซ่อม
-              </p>
-           
+      <Navbar />
+      <div className="container py-4">
+        <div className="text-center mb-4">
+          <img
+            className="img-fluid rounded mb-4"
+            src={require("../Photo/HOMEMA.png")}
+            alt="HOMEMA"
+            style={{ maxHeight: 240 }}
+          />
+          <div>
+            <Link to="/mainproblem" className="btn btn-warning btn-lg">
+              <i className="fa-solid fa-plus me-2" />
+              แจ้งงานซ่อม
             </Link>
+          </div>
+        </div>
 
-          <br />
-          <br />
-         
-          <h4 className="fa-solid">บริการแนะนำ</h4><br />
-
-          <div className="card-container">
-            <div className="card-list">
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/Smart Home.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%" , }}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">Smart Home อุปกรณ์พร้อมติดตั้ง</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿5000</p>
+        {catalog.map((group) => (
+          <section className="mb-5" key={group.title}>
+            <h2 className="h4 mb-3">{group.title}</h2>
+            <div className="row g-3">
+              {group.items.map((item) => (
+                <div className="col-12 col-md-6" key={`${group.title}-${item.name}-${item.price}`}>
+                  <div className="card h-100 shadow-sm">
+                    <img
+                      src={item.image}
+                      className="card-img-top"
+                      alt={item.name}
+                      style={{ height: 200, objectFit: "cover" }}
+                    />
+                    <div className="card-body d-flex flex-column">
+                      <h3 className="h6 card-title">{item.name}</h3>
+                      <p className="card-text fw-semibold mt-auto mb-3">{item.price}</p>
+                      <Link to="/mainproblem" className="btn btn-outline-warning">
+                        แจ้งงานนี้
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/s2.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%"}}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">ฉีดพ่นน้ำยาฆ่าเชื้อ</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿1990</p>
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
-          </div>
-
-          <br />
-
-          <h4 className="fa-solid">บริการล้าง ทำความสะอาด</h4><br />
-
-          <div className="card-container">
-            <div className="card-list">
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/s3.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%"}}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">ล้างแอร์</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿650</p>
-                  </div>
-                </div>
-              </div>
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/s4.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%"}}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">ล้างเครื่องซักผ้า</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿890</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <br />
-
-          <h4 className="fa-solid">กำจัดไรฝุ่น และฆ่าเชื้อ</h4><br />
-
-          <div className="card-container">
-            <div className="card-list">
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/s5.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%"}}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">กำจัดไรฝุ่นบนที่นอน-โซฟา</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿1390</p>
-                  </div>
-                </div>
-              </div>
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/s6.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%"}}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">กำจัดคราบเปื้อน ซักที่นอน-โซฟา</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿1890</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <br />
-
-          <h4 className="fa-solid">อุปกรณ์คอมพิวเตอร์</h4> <br />
-
-          <div className="card-container">
-            <div className="card-list">
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/s7.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%"}}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">ติดตั้งและแก้ไขปัญหาเครื่อง MAC</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿1605</p>
-                  </div>
-                </div>
-              </div>
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/s7.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%"}}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">โอนย้ายข้อมูล (Backup) เครื่อง MAC</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿2140</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <br />
-
-          <h4 className="fa-solid">อุปกรณ์ Smart Home</h4> <br />
-
-          <div className="card-container">
-            <div className="card-list">
-              <div className="card" style={{width: "18rem"}}>
-                <img
-                  src={require("../Photo/Smart Home.jpg")}
-                  className="card-img-top"
-                  alt="..."
-                   style={{height:"220px" , width :"100%"}}
-                />
-                <div className="card-body">
-                  <div className="top">
-                    <p className="card-text">Smart Home อุปกรณ์พร้อมติดตั้ง</p>
-                  </div>
-                  <div className="bottom">
-                    <p className="card-price"> ฿15000</p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          </div>
-
-          <br / >
-            
-
+          </section>
+        ))}
       </div>
-
-            {/* <footer className="container">
-              helloo
-            </footer> */}
-
-    </div>
     </>
-    
-    
   );
 };
 

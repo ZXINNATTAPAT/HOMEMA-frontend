@@ -1,109 +1,93 @@
-import React, { useState, useEffect } from "react";
-import "../styles/Navbars.css";
-import { apiFetch } from "../api";
+import React, { useEffect, useState } from "react";
+import { NavLink, useNavigate } from "react-router-dom";
+import logo from "../Photo/HOMEMAlogo.png";
+import { loadSession, logout } from "../api";
 
 function AuthButtons() {
-  const [error, setError] = useState(null);
+  const navigate = useNavigate();
+  const [checking, setChecking] = useState(true);
+  const [loggedIn, setLoggedIn] = useState(false);
 
-  function delete_token() {
-    localStorage.removeItem("token");
-
-    window.Swal.fire({
-      icon: "error",
-      title: "Session time out",
-    });
-    window.location.href = "/login";
+  async function handleLogout() {
+    await logout();
+    navigate("/login");
   }
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-      setError("No token found");
-      return undefined;
-    }
-
-    const timeoutId = setTimeout(() => {
-      delete_token();
-    }, 2 * 3600 * 1000);
-
-    apiFetch("/protected")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Error retrieving protected data");
-        }
-        return response.json();
+    loadSession(true)
+      .then((session) => {
+        setLoggedIn(Boolean(session));
       })
-      .catch((err) => {
-        setError(err.message);
+      .finally(() => {
+        setChecking(false);
       });
-
-    return () => clearTimeout(timeoutId);
   }, []);
 
+  if (checking) {
+    return (
+      <div className="spinner-border spinner-border-sm text-warning" role="status">
+        <span className="visually-hidden">กำลังตรวจสอบการเข้าสู่ระบบ</span>
+      </div>
+    );
+  }
+
+  if (!loggedIn) {
+    return (
+      <NavLink className="btn btn-warning" to="/login">
+        เข้าสู่ระบบ / สมัครสมาชิก
+      </NavLink>
+    );
+  }
+
   return (
-    <div>
-      {error ? (
-        <a className="btn btn-warning" href="/login">
-          เข้าสู่ระบบ / สมัครสมาชิก
-        </a>
-      ) : (
-        <button className=" btn btn-warning" type="button" onClick={delete_token}>
-          Logout
-        </button>
-      )}
-    </div>
+    <button className="btn btn-outline-secondary" type="button" onClick={handleLogout}>
+      ออกจากระบบ
+    </button>
   );
 }
 
 export default function Navbar() {
   return (
-    <nav className="navbar navbar-expand-lg bg-body-tertiary  text-content shadow-sm rounded">
+    <nav className="navbar navbar-expand-lg bg-white shadow-sm">
       <div className="container">
+        <NavLink className="navbar-brand" to="/">
+          <img src={logo} alt="HOMEMA" />
+        </NavLink>
         <button
-          className="navbar-toggler "
+          className="navbar-toggler"
           type="button"
           data-bs-toggle="collapse"
-          data-bs-target="#navbarTogglerDemo03"
-          aria-controls="navbarTogglerDemo03"
+          data-bs-target="#homemaNavbar"
+          aria-controls="homemaNavbar"
           aria-expanded="false"
-          aria-label="Toggle navigation"
+          aria-label="เปิดเมนู"
         >
-          <i className="fa-solid fa-bars "></i>
+          <span className="navbar-toggler-icon" />
         </button>
-
-        <div
-          className="navbar-brand card logos"
-          style={{ width: "350px", height: "200px", border: "none" }}
-        ></div>
-        <div className="collapse navbar-collapse " id="navbarTogglerDemo03">
+        <div className="collapse navbar-collapse" id="homemaNavbar">
           <ul className="navbar-nav me-auto mb-2 mb-lg-0">
             <li className="nav-item">
-              <a className="nav-link active " aria-current="page" href="/">
+              <NavLink className="nav-link" to="/" end>
                 หน้าแรก
-              </a>
+              </NavLink>
             </li>
-
             <li className="nav-item">
-              <a className="nav-link " href="/list">
+              <NavLink className="nav-link" to="/list">
                 รายชื่อผู้ให้บริการ
-              </a>
+              </NavLink>
             </li>
             <li className="nav-item">
-              <a className="nav-link " href="/report">
+              <NavLink className="nav-link" to="/report">
                 รายการงาน
-              </a>
+              </NavLink>
             </li>
             <li className="nav-item">
-              <a className="nav-link " href="/forum">
+              <NavLink className="nav-link" to="/forum">
                 ติดต่อ
-              </a>
+              </NavLink>
             </li>
           </ul>
-
-          <div className="d-flex">
-            <AuthButtons />
-          </div>
+          <AuthButtons />
         </div>
       </div>
     </nav>

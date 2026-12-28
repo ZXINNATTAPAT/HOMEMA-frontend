@@ -1,68 +1,36 @@
-import React, { useState, useEffect } from "react";
-import { apiFetch } from "../api";
+import React from "react";
+import BsModal from "./ui/BsModal";
+import useLookups from "../hooks/useLookups";
+import PageSpinner from "./ui/PageSpinner";
 
 const StatusTypeModal = ({ show, handleClose }) => {
-  const [statusTypes, setStatusTypes] = useState([]);
-
-  useEffect(() => {
-    apiFetch("/status")
-      .then((response) => response.json())
-      .then((data) => {
-        setStatusTypes(data);
-      })
-      .catch((error) => {
-        console.error("Error fetching status types: " + error);
-      });
-  }, []);
+  const { statuses } = useLookups();
 
   return (
-    <div
-      className={`modal ${show ? "show" : ""}`}
-      tabIndex="-1"
-      role="dialog"
-      style={{ display: show ? "block" : "none" }}
-    >
-      <div className="modal-dialog">
-        <div className="modal-content">
-          <div className="modal-header">
-            <h5 className="modal-title">Status Types</h5>
-            <button
-              type="button"
-              className="btn-close"
-              aria-label="Close"
-              onClick={handleClose}
-            ></button>
-          </div>
-          <div className="modal-body">
-            <table className="table table-bordered">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Name</th>
+    <BsModal show={show} title="สถานะงาน" onClose={handleClose}>
+      {statuses.length === 0 ? (
+        <PageSpinner label="กำลังโหลดสถานะ..." />
+      ) : (
+        <div className="table-responsive">
+          <table className="table table-striped align-middle mb-0">
+            <thead>
+              <tr>
+                <th>รหัส</th>
+                <th>ชื่อสถานะ</th>
+              </tr>
+            </thead>
+            <tbody>
+              {statuses.map((statusType) => (
+                <tr key={statusType.status_id}>
+                  <td>{statusType.status_id}</td>
+                  <td>{statusType.status_name}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {statusTypes.map((statusType) => (
-                  <tr key={statusType.status_id}>
-                    <td>{statusType.status_id}</td>
-                    <td>{statusType.status_name}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="modal-footer">
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={handleClose}
-            >
-              Close
-            </button>
-          </div>
+              ))}
+            </tbody>
+          </table>
         </div>
-      </div>
-    </div>
+      )}
+    </BsModal>
   );
 };
 

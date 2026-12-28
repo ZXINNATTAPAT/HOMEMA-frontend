@@ -1,325 +1,281 @@
-// import axios from "axios";
-import React, { useState, useEffect } from "react";
-import JobTypeModal from "../../../components/JobTypeModal";
-import StatusTypeModal from "../../../components/StatusTypeModel";
+import React, { useEffect, useState } from "react";
+import PageSpinner from "../../../components/ui/PageSpinner";
+import EmptyState from "../../../components/ui/EmptyState";
+import ErrorAlert from "../../../components/ui/ErrorAlert";
+import AppPagination from "../../../components/ui/AppPagination";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import BsModal from "../../../components/ui/BsModal";
+import useLookups from "../../../hooks/useLookups";
 import { api, apiFetch } from "../../../api";
+import { formatThaiDate } from "../../../utils/format";
+
+const emptyJob = {
+  job_id: "",
+  job_tel: "",
+  job_details: "",
+  job_assign_date: "",
+  job_assign_time: "",
+  job_backup_tel: "",
+  job_location: "",
+  member_username: "",
+  status_id: "",
+  job_type_id: "",
+  technicial_username: "",
+};
 
 const Joblist = () => {
   const [jobs, setJobs] = useState([]);
-  const [showJobTypeModal, setShowJobTypeModal] = useState(false);
-  const [showStatusTypeModal, setShowStatusTypeModal] = useState(false);
-  
-  const [currentPage, setCurrentPage] = useState(0); // หน้าปัจจุบัน
-  const jobsPerPage = 10; // จำนวนงานต่อหน้า
-
-  const offset = currentPage * jobsPerPage; // คำนวณ offset
-  const currentJobs = jobs.slice(offset, offset + jobsPerPage); // รายการงานในหน้าปัจจุบัน
-
-  const pageCount = Math.ceil(jobs.length / jobsPerPage); // จำนวนหน้า
-
   const [imageData, setImageData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [currentPage, setCurrentPage] = useState(0);
+  const [editedJob, setEditedJob] = useState(emptyJob);
+  const [showEdit, setShowEdit] = useState(false);
+  const jobsPerPage = 10;
+  const { statuses, jobTypes, statusMap, jobTypeMap } = useLookups();
 
-  const handleShowStatusTypeModal = () => {
-    setShowStatusTypeModal(true);
+  const pageCount = Math.ceil(jobs.length / jobsPerPage);
+  const currentJobs = jobs.slice(currentPage * jobsPerPage, (currentPage + 1) * jobsPerPage);
+
+  const loadJobs = () => {
+    setLoading(true);
+    Promise.all([
+      apiFetch("/job").then((response) => {
+        if (!response.ok) throw new Error("โหลดรายการงานไม่สำเร็จ");
+        return response.json();
+      }),
+      api.get("/api/getImageData").then((response) => response.data).catch(() => []),
+    ])
+      .then(([jobRows, images]) => {
+        setJobs(Array.isArray(jobRows) ? jobRows : []);
+        setImageData(Array.isArray(images) ? images : []);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   };
 
-  const handleCloseStatusTypeModal = () => {
-    setShowStatusTypeModal(false);
-  };
-  const handleShowJobTypeModal = () => {
-    setShowJobTypeModal(true);
-  };
+  useEffect(() => {
+    loadJobs();
+  }, []);
 
-  const handleCloseJobTypeModal = () => {
-    setShowJobTypeModal(false);
-  };
-
-  const fields = [
-    { name: "job_id", label: "ID" },
-    { name: "job_tel", label: "Telephone" },
-    { name: "job_details", label: "Details" },
-    { name: "job_assign_date", label: "Assign Date" },
-    { name: "job_assign_time", label: "Assign Time (UTC)" },
-    { name: "job_backup_tel", label: "Backup Telephone" },
-    { name: "job_location", label: "Location" },
-    { name: "member_username", label: "Member Username" },
-    { name: "status_id", label: "Status ID" },
-    { name: "job_type_id", label: "Job Type ID" },
-    { name: "technicial_username", label: "Technical Username" },
-  ];
-
-  const [editedJob, setEditedJob] = useState({
-    job_id: "",
-    job_tel: "",
-    job_details: "",
-    job_assign_date: "",
-    job_assign_time: "",
-    job_backup_tel: "",
-    job_location: "",
-    member_username: "",
-    status_id: "",
-    job_type_id: "",
-    technicial_username: "",
-  });
-
-      useEffect(() => {
-        apiFetch("/job")
-          .then((response) => response.json())
-          .then((data) => {
-            // console.log(data);
-            setJobs(data);
-          });
-          
-        api.get("/api/getImageData")
-          .then((response) => {
-            setImageData(response.data);
-          })
-          .catch((error) => {
-            console.error("Error fetching image data:", error);
-          });
-      }, []);
-
-    const handleDeleteClick = (jobId) => {
-      window.Swal.fire({
-        title: "คุณต้องการลบสมาชิกนี้ใช่หรือไม่?",
-        icon: "warning",
-        showCancelButton: true,
-        confirmButtonText: "ใช่",
-        cancelButtonText: "ไม่",
-      }).then((result) => {
-        if (result.isConfirmed) {
-          apiFetch(`/job/${jobId}`, {
-            method: "DELETE",
-          })
-            .then((response) => response.json())
-            .then((data) => {
-              if (data.success) {
-                window.Swal.fire(
-                  "Deleted!",
-                  "The job has been deleted.",
-                  "success"
-                );
-                const updatedJobs = jobs.filter((job) => job.job_id !== jobId);
-                setJobs(updatedJobs);
-                window.location.reload();
-
-              } else {
-                window.Swal.fire("Error", "Failed to delete the job.", "error");
-              }
-            });
-        }
-      });
-    };
-
-  const handleEditClick = (job) => {
-    setEditedJob(job);
-  };
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setEditedJob({ ...editedJob, [name]: value });
+  const handleDeleteClick = (jobId) => {
+    window.Swal.fire({
+      title: "ต้องการลบงานนี้หรือไม่?",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "ลบงาน",
+      cancelButtonText: "ยกเลิก",
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      apiFetch(`/job/${jobId}`, { method: "DELETE" })
+        .then((response) => response.json())
+        .then((data) => {
+          if (data.success) {
+            setJobs((current) => current.filter((job) => job.job_id !== jobId));
+            window.Swal.fire("ลบแล้ว", "ลบรายการงานเรียบร้อย", "success");
+          } else {
+            window.Swal.fire("ผิดพลาด", "ลบงานไม่สำเร็จ", "error");
+          }
+        });
+    });
   };
 
   const handleUpdateClick = () => {
-    window.Swal.fire({
-      icon: "success",
-      title: "Update Success",
-    });
     apiFetch(`/job/${editedJob.job_id}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(editedJob),
     })
-      .then((response) => response.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("บันทึกงานไม่สำเร็จ");
+        return response.json();
+      })
       .then(() => {
-        const updatedJobs = jobs.map((job) =>
-            job.job_id === editedJob.job_id
-              ? { ...editedJob }
-              : job
-          );
-          setJobs(updatedJobs);
-          setEditedJob({
-            job_id: "",
-          });
-          // console.log(editedJob);
+        setJobs((current) =>
+          current.map((job) => (job.job_id === editedJob.job_id ? { ...job, ...editedJob } : job))
+        );
+        setShowEdit(false);
+        window.Swal.fire({ icon: "success", title: "บันทึกงานสำเร็จ" });
+      })
+      .catch((err) => {
+        window.Swal.fire({ icon: "error", title: err.message });
       });
   };
-      const thaiTimeOptions = {
-        year: "numeric",
-        month: "numeric",
-        day: "numeric",
 
-        hour12: false,
-        timeZone: "Asia/Bangkok", // กำหนดเป็นเวลาของไทย
-      };
+  const mergedData = currentJobs.map((job) => {
+    const jobImageData = imageData.find((image) => image.job_id === job.job_id) || {};
+    return { ...job, imageData: jobImageData };
+  });
 
-      const mergedData = currentJobs.map((job) => {
-        const jobImageData = imageData.find((image) => image.job_id === job.job_id);
-        const imageDataForJob = jobImageData ? { ...jobImageData } : {};
-      
-        return {
-          ...job,
-          imageData: imageDataForJob,
-        };
-      });
-  
-  
   return (
-    <div className="useredit-con container-fluid">
-      <div className="container">
-        <br />
-        <form>
-          <h2>แก้ไขงาน</h2>
-          {fields.map((field) => (
-          <div className="form-group" key={field.name}>
-            <label>{field.label}:</label>
-            <input
-              type="text"
-              className="form-control"
-              name={field.name}
-              value={editedJob[field.name]}
-              onChange={handleInputChange}
-            />
+    <div>
+      <h1 className="h3 mb-3">รายการงาน</h1>
+      <ErrorAlert message={error} />
+      {loading ? (
+        <PageSpinner />
+      ) : jobs.length === 0 ? (
+        <EmptyState title="ยังไม่มีรายการงาน" />
+      ) : (
+        <>
+          <div className="table-responsive bg-white rounded shadow-sm">
+            <table className="table table-hover table-striped align-middle mb-0">
+              <thead>
+                <tr>
+                  <th>รหัส</th>
+                  <th>ลูกค้า</th>
+                  <th>โทรศัพท์</th>
+                  <th>สถานที่</th>
+                  <th>รายละเอียด</th>
+                  <th>วันที่</th>
+                  <th>เวลา</th>
+                  <th>สถานะ</th>
+                  <th>ประเภท</th>
+                  <th>ช่าง</th>
+                  <th>รูป</th>
+                  <th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mergedData.map((job) => (
+                  <tr key={job.job_id}>
+                    <td>{job.job_id}</td>
+                    <td>{job.member_username}</td>
+                    <td>{job.job_tel}</td>
+                    <td>{job.job_location}</td>
+                    <td>{job.job_details}</td>
+                    <td>{formatThaiDate(job.job_assign_date)}</td>
+                    <td>{job.job_assign_time}</td>
+                    <td>
+                      <StatusBadge id={job.status_id} name={statusMap[job.status_id]} />
+                    </td>
+                    <td>{jobTypeMap[job.job_type_id] || job.job_type_id}</td>
+                    <td>{job.technicial_username || "-"}</td>
+                    <td>
+                      {job.imageData.file_data ? (
+                        <img
+                          src={`data:image/jpeg;base64,${job.imageData.file_data}`}
+                          alt={`งาน ${job.job_id}`}
+                          className="job-thumb rounded"
+                        />
+                      ) : (
+                        <span className="text-secondary">ไม่มีรูป</span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="d-flex gap-2">
+                        <button
+                          className="btn btn-outline-primary btn-sm text-nowrap"
+                          onClick={() => {
+                            setEditedJob(job);
+                            setShowEdit(true);
+                          }}
+                        >
+                          แก้ไข
+                        </button>
+                        <button
+                          className="btn btn-outline-danger btn-sm text-nowrap"
+                          onClick={() => handleDeleteClick(job.job_id)}
+                        >
+                          ลบ
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-        ))}
-          <br/>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={handleUpdateClick}
+          <div className="mt-3">
+            <AppPagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
+          </div>
+        </>
+      )}
+
+      <BsModal
+        show={showEdit}
+        title={`แก้ไขงาน #${editedJob.job_id}`}
+        onClose={() => setShowEdit(false)}
+        footer={
+          <>
+            <button type="button" className="btn btn-secondary" onClick={() => setShowEdit(false)}>
+              ปิด
+            </button>
+            <button type="button" className="btn btn-warning" onClick={handleUpdateClick}>
+              บันทึก
+            </button>
+          </>
+        }
+      >
+        <div className="mb-3">
+          <label className="form-label">โทรศัพท์</label>
+          <input
+            className="form-control"
+            value={editedJob.job_tel || ""}
+            onChange={(e) => setEditedJob({ ...editedJob, job_tel: e.target.value })}
+          />
+        </div>
+        <div className="mb-3">
+          <label className="form-label">โทรศัพท์สำรอง</label>
+          <input
+            className="form-control"
+            value={editedJob.job_backup_tel || ""}
+            onChange={(e) => setEditedJob({ ...editedJob, job_backup_tel: e.target.value })}
+          />
+        </div>
+        <div className="mb-3">
+          <label className="form-label">สถานที่</label>
+          <input
+            className="form-control"
+            value={editedJob.job_location || ""}
+            onChange={(e) => setEditedJob({ ...editedJob, job_location: e.target.value })}
+          />
+        </div>
+        <div className="mb-3">
+          <label className="form-label">รายละเอียด</label>
+          <textarea
+            className="form-control"
+            rows="3"
+            value={editedJob.job_details || ""}
+            onChange={(e) => setEditedJob({ ...editedJob, job_details: e.target.value })}
+          />
+        </div>
+        <div className="mb-3">
+          <label className="form-label">สถานะ</label>
+          <select
+            className="form-select"
+            value={editedJob.status_id || ""}
+            onChange={(e) => setEditedJob({ ...editedJob, status_id: e.target.value })}
           >
-            Update
-          </button>
-
-        </form>
-      
-
-      <br />
-
-      <h2>รายการงาน</h2>
-      
-      <div class="table-responsive">
-        <table
-          className="table table-bordered "
-          style={{ width: "100%", textAlign: "center" }}
-        >
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>ชื่อลูกค้า</th>
-              <th>เบอร์โทรศัพท์</th>
-              <th>เบอร์โทรศัพท์สำรอง</th>
-              <th>สถานที่นัดหมาย</th>
-              <th>รายละเอียดงาน</th>
-              <th>วันที่นัดหมาย</th>
-              <th>เวลาที่นัดหมาย</th>
-              <th>
-                สถานะงาน
-                <i
-                  class="fa-solid fa-circle-info"
-                  onClick={handleShowStatusTypeModal}
-                  style={{ marginLeft: "5px" }}
-                ></i>
-              </th>
-              <th>
-                ประเภทงาน
-                <i
-                  class="fa-solid fa-circle-info"
-                  onClick={handleShowJobTypeModal}
-                  style={{ marginLeft: "5px" }}
-                ></i>
-              </th>
-              <th>ชื่อช่างผู้รับงาน</th>
-              <th>image</th>
-              <th colSpan={"2"}>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {mergedData.map((job ,index) => (
-              <tr key={job.job_id}>
-                <td>{job.job_id}</td>
-                <td>{job.member_username}</td>
-                <td>{job.job_tel}</td>
-                <td>{job.job_backup_tel}</td>
-                <td>{job.job_location}</td>
-                <td>{job.job_details}</td>
-                <td>
-                  {new Intl.DateTimeFormat("th-TH", thaiTimeOptions).format(
-                    new Date(job.job_assign_date)
-                  )}
-                </td>
-                <td>{job.job_assign_time}</td>
-                <td>{job.status_id}</td>
-                <td>{job.job_type_id}</td>
-                <td>{job.technicial_username}</td>
-                <td>
-                  {job.imageData.file_data ? (
-                      <img
-                        src={`data:image/jpeg;base64,${job.imageData.file_data}`}
-                        alt={` ${job.job_id}`}
-                        width="100"
-                        height="100"
-                      />
-                    ) : (
-                      "No image data available"
-                    )}
-                </td>
-                <td>
-                  <button
-                    className="btn btn-success"
-                    onClick={() => handleEditClick(job)}
-                  >
-                    Edit
-                  </button>
-                </td>
-                <td>
-                  <button
-                    className="btn btn-danger"
-                    onClick={() => handleDeleteClick(job.job_id)}
-                  >
-                    Cancel
-                  </button>
-                </td>
-              </tr>
+            {statuses.map((status) => (
+              <option key={status.status_id} value={status.status_id}>
+                {status.status_name}
+              </option>
             ))}
-          </tbody>
-        </table>
-      </div>
-
-      <br /> 
-
-      <ul className="pagination float-end">
-          <li className="page-item">
-            <button className="page-link" onClick={() => setCurrentPage(currentPage - 1)}>ก่อนหน้า</button>
-          </li> 
-          {Array.from({ length: pageCount }, (_, i) => (
-            <li key={i} className={`page-item ${currentPage === i ? 'active' : ''}`}>
-              <button className="page-link" onClick={() => setCurrentPage(i)}>{i + 1}</button>
-            </li>
-          ))}
-           <li className="page-item">
-          <button className="page-link" onClick={() => setCurrentPage(currentPage + 1)}>ถัดไป</button>
-        </li>
-      
-        </ul>
-
-      </div>
-
-       
-     
-      
-
-      <JobTypeModal
-        show={showJobTypeModal}
-        handleClose={handleCloseJobTypeModal}
-      />
-      <StatusTypeModal
-        show={showStatusTypeModal}
-        handleClose={handleCloseStatusTypeModal}
-      />
-
+          </select>
+        </div>
+        <div className="mb-3">
+          <label className="form-label">ประเภทงาน</label>
+          <select
+            className="form-select"
+            value={editedJob.job_type_id || ""}
+            onChange={(e) => setEditedJob({ ...editedJob, job_type_id: e.target.value })}
+          >
+            {jobTypes.map((jobType) => (
+              <option key={jobType.job_type_id} value={jobType.job_type_id}>
+                {jobType.job_type_name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="mb-0">
+          <label className="form-label">ช่างผู้รับงาน</label>
+          <input
+            className="form-control"
+            value={editedJob.technicial_username || ""}
+            onChange={(e) => setEditedJob({ ...editedJob, technicial_username: e.target.value })}
+          />
+        </div>
+      </BsModal>
     </div>
   );
 };

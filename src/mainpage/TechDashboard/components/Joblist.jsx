@@ -1,149 +1,100 @@
-// import axios from "axios";
-import React, { useState, useEffect } from "react";
-import jwtDecode from "jwt-decode";
-import StatusTypeModal from "../../../components/StatusTypeModel";
-import JobTypeModal from "../../../components/JobTypeModal";
-import { api, apiFetch } from "../../../api";
+import React, { useEffect, useState } from "react";
+import PageSpinner from "../../../components/ui/PageSpinner";
+import EmptyState from "../../../components/ui/EmptyState";
+import ErrorAlert from "../../../components/ui/ErrorAlert";
+import AppPagination from "../../../components/ui/AppPagination";
+import StatusBadge from "../../../components/ui/StatusBadge";
+import useLookups from "../../../hooks/useLookups";
+import { api, apiFetch, loadSession } from "../../../api";
+import { formatThaiDate } from "../../../utils/format";
 
 const Joblist = () => {
-
-  const [currentPage, setCurrentPage] = useState(0); // หน้าปัจจุบัน
-  const itemsPerPage = 10; // จำนวนงานต่อหน้า
-
   const [jobs, setJobs] = useState([]);
-
-  const pageCount = Math.ceil(jobs.length / itemsPerPage); // จำนวนหน้า
-
-  const offset = currentPage * itemsPerPage; // คำนวณ offset
-  const currentJobs = jobs.slice(offset, offset + itemsPerPage); // รายการงานในหน้าปัจจุบัน
   const [imageData, setImageData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [currentPage, setCurrentPage] = useState(0);
+  const [username, setUsername] = useState("");
+  const itemsPerPage = 10;
+  const { statusMap, jobTypeMap } = useLookups();
+  const pageCount = Math.ceil(jobs.length / itemsPerPage);
+  const currentJobs = jobs.slice(currentPage * itemsPerPage, (currentPage + 1) * itemsPerPage);
 
-  const [showJobTypeModal, setShowJobTypeModal] = useState(false);
-  const [showStatusTypeModal, setShowStatusTypeModal] = useState(false);
-
-  const handleShowStatusTypeModal = () => {
-    setShowStatusTypeModal(true);
+  const loadJobs = () => {
+    setLoading(true);
+    Promise.all([
+      apiFetch("/jobst1").then((response) => {
+        if (!response.ok) throw new Error("โหลดงานที่รอรับไม่สำเร็จ");
+        return response.json();
+      }),
+      api.get("/api/getImageData").then((response) => response.data).catch(() => []),
+    ])
+      .then(([jobRows, images]) => {
+        setJobs(Array.isArray(jobRows) ? jobRows : []);
+        setImageData(Array.isArray(images) ? images : []);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   };
-
-  const handleCloseStatusTypeModal = () => {
-    setShowStatusTypeModal(false);
-  };
-  const handleShowJobTypeModal = () => {
-    setShowJobTypeModal(true);
-  };
-
-  const handleCloseJobTypeModal = () => {
-    setShowJobTypeModal(false);
-  };
-  const token = localStorage.getItem("token");
-  const decodedToken = jwtDecode(token);
-  const username = decodedToken.username;
 
   useEffect(() => {
-    apiFetch("/jobst1")
-      .then((response) => response.json())
-      .then((data) => {
-        setJobs(data);
-      });
-    api.get("/api/getImageData")
-      .then((response) => {
-        setImageData(response.data);
-      })
-      .catch((error) => {
-        console.error("Error fetching image data:", error);
-      });
+    loadSession().then((session) => {
+      setUsername(session && session.username ? session.username : "");
+    });
+    loadJobs();
   }, []);
 
   const handleAcceptJob = (job) => {
-    const updatedJobWithStatusAndTechnician = {
-      ...job,
-      status_id: 2,
-      technicial_username: username,
-    };
-
-    window.Swal.fire({
-      icon: "success",
-      title: "รับงานสำเร็จ",
-    });
-
     apiFetch(`/jobaccept/${job.job_id}`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(updatedJobWithStatusAndTechnician),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...job,
+        status_id: 2,
+        technicial_username: username,
+      }),
     })
-      .then((response) => response.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("รับงานไม่สำเร็จ");
+        return response.json();
+      })
       .then(() => {
-        const updatedJobs = jobs.map((j) =>
-          j.job_id === job.job_id ? updatedJobWithStatusAndTechnician : j
-        );
-        setJobs(updatedJobs);
-      });
+        setJobs((current) => current.filter((item) => item.job_id !== job.job_id));
+        window.Swal.fire({ icon: "success", title: "รับงานสำเร็จ" });
+      })
+      .catch((err) => window.Swal.fire({ icon: "error", title: err.message }));
   };
 
-  const thaiTimeOptions = {
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour12: false,
-    timeZone: "Asia/Bangkok",
-  };
-
-  const mergedData = currentJobs.map((job) => {
-    const jobImageData = imageData.find((image) => image.job_id === job.job_id);
-    const imageDataForJob = jobImageData ? { ...jobImageData } : {};
-  
-    return {
-      ...job,
-      imageData: imageDataForJob,
-    };
-  });
-
+  const mergedData = currentJobs.map((job) => ({
+    ...job,
+    imageData: imageData.find((image) => image.job_id === job.job_id) || {},
+  }));
 
   return (
-    <div className="useredit-con container-fluid">
-      <div className="container">
-
-        <br/>
-            <h2>รายการงานที่ยังไม่ถูกดำเนินการ</h2>
-      
-        
-
-            <div className="table-responsive">
-               <table
-              className="table table-bordered"
-              style={{ width: "100%", textAlign: "center" }}
-            >
+    <div>
+      <h1 className="h3 mb-3">งานที่รอรับ</h1>
+      <ErrorAlert message={error} />
+      {loading ? (
+        <PageSpinner />
+      ) : jobs.length === 0 ? (
+        <EmptyState title="ยังไม่มีงานที่รอรับ" />
+      ) : (
+        <>
+          <div className="table-responsive bg-white rounded shadow-sm">
+            <table className="table table-hover table-striped align-middle mb-0">
               <thead>
                 <tr>
-                  <th>ID</th>
-                  <th>ชื่อลูกค้า</th>
-                  <th>เบอร์โทรศัพท์</th>
-                  <th>เบอร์โทรศัพท์สำรอง</th>
-                  <th>สถานที่นัดหมาย</th>
-                  <th>รายละเอียดงาน</th>
-                  <th>วันที่นัดหมาย</th>
-                  <th>เวลาที่นัดหมาย</th>
-                  <th>
-                    สถานะงาน
-                    <i
-                      class="fa-solid fa-circle-info"
-                      onClick={handleShowStatusTypeModal}
-                      style={{ marginLeft: "5px" }}
-                    ></i>
-                  </th>
-                  <th>
-                    ประเภทงาน
-                    <i
-                      class="fa-solid fa-circle-info"
-                      onClick={handleShowJobTypeModal}
-                      style={{ marginLeft: "5px" }}
-                    ></i>
-                  </th>
-                  <th>ชื่อช่างผู้รับงาน</th>
-                  <th>image</th>
-                  <th>Action</th>
+                  <th>รหัส</th>
+                  <th>ลูกค้า</th>
+                  <th>โทรศัพท์</th>
+                  <th>สถานที่</th>
+                  <th>รายละเอียด</th>
+                  <th>วันที่</th>
+                  <th>เวลา</th>
+                  <th>สถานะ</th>
+                  <th>ประเภท</th>
+                  <th>รูป</th>
+                  <th>จัดการ</th>
                 </tr>
               </thead>
               <tbody>
@@ -152,70 +103,40 @@ const Joblist = () => {
                     <td>{job.job_id}</td>
                     <td>{job.member_username}</td>
                     <td>{job.job_tel}</td>
-                    <td>{job.job_backup_tel}</td>
                     <td>{job.job_location}</td>
                     <td>{job.job_details}</td>
-                    <td>
-                      {new Intl.DateTimeFormat("th-TH", thaiTimeOptions).format(
-                        new Date(job.job_assign_date)
-                      )}
-                    </td>{" "}
+                    <td>{formatThaiDate(job.job_assign_date)}</td>
                     <td>{job.job_assign_time}</td>
-                    <td>{job.status_id}</td>
-                    <td>{job.job_type_id}</td>
-                    <td>{job.technicial_username}</td>
+                    <td>
+                      <StatusBadge id={job.status_id} name={statusMap[job.status_id]} />
+                    </td>
+                    <td>{jobTypeMap[job.job_type_id] || job.job_type_id}</td>
                     <td>
                       {job.imageData.file_data ? (
-                          <img
-                            src={`data:image/jpeg;base64,${job.imageData.file_data}`}
-                            alt={` ${job.job_id}`}
-                            width="100"
-                            height="100"
-                          />
-                        ) : (
-                          "No image data available"
-                        )}
+                        <img
+                          src={`data:image/jpeg;base64,${job.imageData.file_data}`}
+                          alt={`งาน ${job.job_id}`}
+                          className="job-thumb rounded"
+                        />
+                      ) : (
+                        <span className="text-secondary">ไม่มีรูป</span>
+                      )}
                     </td>
-
                     <td>
-                      <button
-                        className="btn btn-success"
-                        onClick={() => handleAcceptJob(job)}
-                      >
+                      <button className="btn btn-success btn-sm text-nowrap" onClick={() => handleAcceptJob(job)}>
                         รับงาน
                       </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
-              </table>
-            </div><br/>
-           
-      
-            <ul className="pagination float-end">
-                        <li className="page-item">
-                          <button className="page-link" onClick={() => setCurrentPage(currentPage - 1)}>ก่อนหน้า</button>
-                        </li> 
-                        {Array.from({ length: pageCount }, (_, i) => (
-                          <li key={i} className={`page-item ${currentPage === i ? 'active' : ''}`}>
-                            <button className="page-link" onClick={() => setCurrentPage(i)}>{i + 1}</button>
-                          </li>
-                        ))}
-                        <li className="page-item">
-                        <button className="page-link" onClick={() => setCurrentPage(currentPage + 1)}>ถัดไป</button>
-                      </li>
-                    </ul>
-
-            <JobTypeModal
-              show={showJobTypeModal}
-              handleClose={handleCloseJobTypeModal}
-            />
-            <StatusTypeModal
-              show={showStatusTypeModal}
-              handleClose={handleCloseStatusTypeModal}
-            />
-            
-      </div>
+            </table>
+          </div>
+          <div className="mt-3">
+            <AppPagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
+          </div>
+        </>
+      )}
     </div>
   );
 };

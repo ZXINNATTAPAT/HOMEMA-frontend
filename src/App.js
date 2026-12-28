@@ -6,7 +6,6 @@ import Requestlist from "./mainpage/Requestlist";
 import Mainproblem from "./mainpage/Mainproblem";
 import Register from "./components/Register";
 import Login from "./components/Loginpage";
-import Tse from "./components/FileUploadForm";
 import ProtectedData from "./ProtectedData";
 import Search from "./mainpage/Search";
 import { Dashboard } from "./mainpage/AdminDashboard/Dashboard";
@@ -32,16 +31,6 @@ export default function App() {
               }
             />
             <Route
-              path="/test"
-              element={
-                <ProtectedData>
-                  <PrivateRoute allowedRole="admin">
-                    <Tse />
-                  </PrivateRoute>
-                </ProtectedData>
-              }
-            />
-            <Route
               path="/dashboard_tech"
               element={
                 <ProtectedData>
@@ -51,7 +40,6 @@ export default function App() {
                 </ProtectedData>
               }
             />
-
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/" element={<Mainpages />} />

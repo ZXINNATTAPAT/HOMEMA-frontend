@@ -1,56 +1,33 @@
-import React, { useState } from 'react';
-import Navbar from './Navbar';
+import React from "react";
+import Navbar from "./Navbar";
 
 function Forum() {
-  const [elements, setElements] = useState([]);
-  
-  const addElement = () => {
-    // สร้างอิลิเมนต์ <div> ใหม่
-    const newDiv = document.createElement("div");
-    
-    // กำหนดข้อความในอิลิเมนต์
-    newDiv.innerHTML = "<br> Tel = 006-123-12593 <br> Homema@gmail.com ";
-    
-    // เพิ่มอิลิเมนต์ใหม่ลงใน DOM
-    document.getElementById("containerforum").appendChild(newDiv);
-    
-    // เพิ่มอิลิเมนต์ใหม่ลงใน state ของ React
-    setElements([...elements, newDiv]);
-
-    //เปลี่ยนสี
-    document.getElementById('id1').style.color = 'orange' ;
-    
-
-  }
-  
   return (
     <>
-    <Navbar />
-    <div  className='container-fluid'>
-        <div className='position-absolute top-50 start-50 translate-middle'>
-
-            <center>
-                <h1 id='id1' className="fw-bold">
-                    <strong>Homema.company</strong>
-                </h1>
-
-                <button className='btn btn-warning fw-bold' 
-                    onClick={addElement}>
-                        <strong>Show Contact</strong>
-                </button>
-                
-
-                <div id="containerforum" className='fw-bold'>
-
-                </div>
-            </center>
-
-            
-
+      <Navbar />
+      <div className="container py-5">
+        <div className="row justify-content-center">
+          <div className="col-md-8 col-lg-6">
+            <div className="card shadow-sm">
+              <div className="card-body p-4">
+                <h1 className="h3 mb-3">ติดต่อ HOMEMA</h1>
+                <p className="text-secondary">
+                  หากต้องการสอบถามบริการหรือแจ้งปัญหาการใช้งาน ติดต่อเราได้ตามช่องทางด้านล่าง
+                </p>
+                <ul className="list-group list-group-flush">
+                  <li className="list-group-item px-0">
+                    โทรศัพท์: <a href="tel:00612312593">006-123-12593</a>
+                  </li>
+                  <li className="list-group-item px-0">
+                    อีเมล: <a href="mailto:Homema@gmail.com">Homema@gmail.com</a>
+                  </li>
+                </ul>
+              </div>
+            </div>
+          </div>
         </div>
-    </div>
+      </div>
     </>
-    
   );
 }
 

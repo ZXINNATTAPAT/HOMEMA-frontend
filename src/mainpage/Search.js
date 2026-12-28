@@ -1,368 +1,171 @@
-import React from "react";
-import "../styles/Search.css";
-import { useState } from "react";
+import React, { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import Navbar from "../components/Navbar";
+
+const categories = [
+  { name: "ระบบน้ำ", image: require("../Photo/s2.jpg") },
+  { name: "ระบบไฟ", image: require("../Photo/s3.jpg") },
+  { name: "เครื่องใช้ไฟฟ้า", image: require("../Photo/s4.jpg") },
+  { name: "โครงสร้าง", image: require("../Photo/s5.jpg") },
+  { name: "บริการและซ่อมบำรุง", image: require("../Photo/s6.jpg") },
+  { name: "เบ็ดเตล็ด", image: require("../Photo/s7.jpg") },
+];
+
+const districts = [
+  "คลองสาน", "คลองสามวา", "คลองเตย", "คันนายาว", "จตุจักร", "จอมทอง", "ดอนเมือง",
+  "ดินแดง", "ดุสิต", "ตลิ่งชัน", "ทวีวัฒนา", "ทุ่งครุ", "ธนบุรี", "บางกอกน้อย",
+  "บางกอกใหญ่", "บางกะปิ", "บางขุนเทียน", "บางคอแหลม", "บางซื่อ", "บางนา",
+  "บางบอน", "บางรัก", "บางพลัด", "บางเขน", "บางแค", "บึงกุ่ม", "ปทุมวัน",
+  "ประเวศ", "ป้อมปราบศัตรูพ่าย", "พญาไท", "พระนคร", "พระโขนง", "ภาษีเจริญ",
+  "มีนบุรี", "ยานนาวา", "ราชเทวี", "ราษฎร์บูรณะ", "ลาดกระบัง", "ลาดพร้าว",
+  "วังทองหลาง", "วัฒนา", "สวนหลวง", "สะพานสูง", "สัมพันธวงศ์", "สาทร",
+  "สายไหม", "หนองจอก", "หนองแขม", "หลักสี่", "ห้วยขวาง",
+];
+
+const providers = [
+  {
+    name: "จารย์แดงเจ้าเก่า",
+    category: "โครงสร้าง",
+    district: "คลองสาน",
+    phone: "085-020-8678",
+    detail: "งานช่างทั่วไป งานตกแต่ง งานพื้น รีโนเวทออฟฟิศ และงานระบบ",
+  },
+  {
+    name: "ช่างนกแอร์เย็น",
+    category: "เครื่องใช้ไฟฟ้า",
+    district: "บางนา",
+    phone: "089-111-2233",
+    detail: "ล้างแอร์ ซ่อมเครื่องใช้ไฟฟ้า และติดตั้งอุปกรณ์ในบ้าน",
+  },
+];
+
 const Search = () => {
-  const [selectedProvince, setSelectedProvince] = useState("กรุงเทพมหานคร"); // สร้าง state เพื่อเก็บค่าจังหวัดที่เลือก
-  const [selectedDistrict, setSelectedDistrict] = useState("a"); // สร้าง state เพื่อเก็บค่าเขตที่เลือก
-  const [selectedCategory, setSelectedCategory] = useState(""); // State สำหรับเก็บหมวดหมู่งานที่เลือก
+  const [searchParams] = useSearchParams();
+  const requestedCategory = searchParams.get("category") || "";
+  const initialCategory = categories.some((category) => category.name === requestedCategory)
+    ? requestedCategory
+    : "";
+  const [selectedProvince, setSelectedProvince] = useState("กรุงเทพมหานคร");
+  const [selectedDistrict, setSelectedDistrict] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
 
-  const handleProvinceChange = (e) => {
-    setSelectedProvince(e.target.value); // เมื่อมีการเลือกใน select จังหวัด ให้อัปเดตค่าใน state
-  };
+  const filtered = useMemo(() => {
+    return providers.filter((provider) => {
+      const categoryOk = !selectedCategory || provider.category === selectedCategory;
+      const districtOk = !selectedDistrict || provider.district === selectedDistrict;
+      return categoryOk && districtOk;
+    });
+  }, [selectedCategory, selectedDistrict]);
 
-  const handleDistrictChange = (e) => {
-    setSelectedDistrict(e.target.value); // เมื่อมีการเลือกใน select เขต ให้อัปเดตค่าใน state
-  };
-
-  const handleCategoryClick = (categoryName) => {
-    setSelectedCategory(categoryName); // เมื่อคลิกที่รูปภาพหมวดหมู่งานให้เปลี่ยน state ให้เป็นชื่อหมวดหมู่งาน
-  };
   const handleResetClick = () => {
     setSelectedProvince("กรุงเทพมหานคร");
     setSelectedDistrict("");
     setSelectedCategory("");
   };
+
   return (
     <>
       <Navbar />
-      <div className="search container">
-        <br/>
-        <h2>หมวดหมู่งานซ่อม</h2>
-        <br/>
-        <div className="search-card-container card-container">
+      <div className="container py-4">
+        <h1 className="h3 mb-4">หมวดหมู่งานซ่อม</h1>
+        <div className="row g-3 mb-4">
+          {categories.map((category) => (
+            <div className="col-6 col-md-4 col-lg-2" key={category.name}>
+              <button
+                type="button"
+                className={`card h-100 w-100 ${selectedCategory === category.name ? "border-warning border-3" : ""}`}
+                onClick={() => setSelectedCategory(category.name)}
+              >
+                <img src={category.image} className="card-img-top" alt={category.name} style={{ height: 110, objectFit: "cover" }} />
+                <div className="card-body py-2">
+                  <p className="card-text mb-0">{category.name}</p>
+                </div>
+              </button>
+            </div>
+          ))}
+        </div>
 
-          <a href='#indownpage' style={{textDecoration:"none"}}>
-            <button className="card ca"   onClick={() => handleCategoryClick("ระบบน้ำ")}>
-              <img
-                src={require("../Photo/img2.jpg")}
-                className="card-img-top p-2 "
-                alt="..."
-                style={{ width: "100%" ,borderRadius:"10%" }}
-              />
-              <div className="card-body">
-                <center>
-                  <p className="card-text">ระบบน้ำ</p>
-                </center>
-              </div>
+        <h2 className="h4">รายชื่อช่าง</h2>
+        <div className="row g-3 align-items-end mb-3">
+          <div className="col-md-4">
+            <label className="form-label" htmlFor="province">จังหวัด</label>
+            <select
+              id="province"
+              className="form-select"
+              value={selectedProvince}
+              onChange={(e) => setSelectedProvince(e.target.value)}
+            >
+              <option value="กรุงเทพมหานคร">กรุงเทพมหานคร</option>
+            </select>
+          </div>
+          <div className="col-md-4">
+            <label className="form-label" htmlFor="district">เขต</label>
+            <select
+              id="district"
+              className="form-select"
+              value={selectedDistrict}
+              onChange={(e) => setSelectedDistrict(e.target.value)}
+            >
+              <option value="">ทุกเขต</option>
+              {districts.map((district) => (
+                <option key={district} value={district}>
+                  {district}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-md-4">
+            <button type="button" className="btn btn-outline-secondary" onClick={handleResetClick}>
+              รีเซ็ตตัวกรอง
             </button>
-          </a>
-
-          <a href='#indownpage' style={{textDecoration:"none"}}>
-          <button className="card ca" href='#indownpage' onClick={() => handleCategoryClick("ระบบไฟ")}>
-            <img
-              src={require("../Photo/img2.jpg")}
-              className="card-img-top p-2"
-              alt="..."
-              style={{ width: "100%" ,borderRadius:"10%" }}
-            />
-            <div className="card-body">
-              <center>
-              <p className="card-text">ระบบไฟ</p>
-              </center>
-            </div>
-          </button></a>
-
-          <a href='#indownpage' style={{textDecoration:"none"}}>
-          <button className="card ca" href='#indownpage' onClick={() => handleCategoryClick("เครื่องใช้ไฟฟ้า")}>
-            <img
-              src={require("../Photo/img2.jpg")}
-              className="card-img-top p-2"
-              alt="..."
-              style={{ width: "100%" ,borderRadius:"10%" }}
-            />
-            <div className="card-body">
-              <center>
-              <p className="card-text">เครื่องใช้ไฟฟ้า</p>
-              </center>
-            </div>
-          </button></a>
-
-          <a href='#indownpage' style={{textDecoration:"none"}}>
-          <button className="card ca" href='#indownpage' onClick={() => handleCategoryClick("โครงสร้าง")}>
-            <img
-              src={require("../Photo/img2.jpg")}
-              className="card-img-top p-2"
-              alt="..."
-              style={{ width: "100%" ,borderRadius:"10%" }}
-            />
-            <div className="card-body">
-              <center>
-              <p className="card-text">โครงสร้าง</p>
-              </center>
-            </div>
-          </button></a>
-
-          <a href='#indownpage' style={{textDecoration:"none"}}>
-          <button className="card ca" href='#indownpage' onClick={() => handleCategoryClick("บริการและซ่อมบำรุง")}>
-            <img
-              src={require("../Photo/img2.jpg")}
-              className="card-img-top p-2"
-              alt="..."
-              style={{ width: "100%" ,borderRadius:"10%" }}
-            />
-            <div className="card-body">
-              <center>
-              <p className="card-text">บริการและซ่อมบำรุง</p>
-              </center>
-            </div>
-          </button></a>
-          
-          <a href='#indownpage' style={{textDecoration:"none"}}>
-          <button className="card ca" href='#indownpage' onClick={() => handleCategoryClick("เบ็ดเตล็ด")}>
-            <img
-              src={require("../Photo/img2.jpg")}
-              className="card-img-top p-2"
-              alt="..."
-              style={{ width: "100%" ,borderRadius:"10%" }}
-            />
-            <div className="card-body">
-              <center>
-              <p className="card-text">เบ็ดเตล็ด</p>
-              </center>
-            </div>
-          </button></a>
-
-        </div>
-        {/* <hr style={{ width: "100%" ,borderRadius:"10%" }} /> */}
-
-        <br/>
-        <br/>
-
-        <h3>รายชื่อช่างทั้งหมด</h3>
-        <div className="container">
-
-          <label>เลือกพิ้นที่ให้บริการ</label>
-
-          <div className="row">
-
-            <div className="col">
-              <select class="form-select form-select-lg" onChange={handleProvinceChange}>
-              <option value="" disabled hidden>
-                กรุณาเลือกจังหวัด
-              </option>
-              <option>&nbsp;&nbsp;กรุงเทพมหานคร</option>
-            </select>
-            </div>
-
-            <div className="col">
-              <select class="form-select form-select-lg" onChange={handleDistrictChange}>
-              <option value="" disabled hidden>
-                กรุณาเลือกเขต
-              </option>
-              <option>&nbsp;คลองสาน</option>
-              <option>&nbsp;คลองสามวา</option>
-              <option>&nbsp;คลองเตย</option>
-              <option>&nbsp;คันนายาว</option>
-              <option>&nbsp;จตุจักร</option>
-              <option>&nbsp;จอมทอง</option>
-              <option>&nbsp;ดอนเมือง</option>
-              <option>&nbsp;ดินแดง</option>
-              <option>&nbsp;ดุสิต</option>
-              <option>&nbsp;ตลิ่งชัน</option>
-              <option>&nbsp;ทวีวัฒนา</option>
-              <option>&nbsp;ทุ่งครุ</option>
-              <option>&nbsp;ธนบุรี</option>
-              <option>&nbsp;บางกอกน้อย</option>
-              <option>&nbsp;บางกอกใหญ๋</option>
-              <option>&nbsp;บางกะปิ</option>
-              <option>&nbsp;บางขุนเทียน</option>
-              <option>&nbsp;บางคอแหลม</option>
-              <option>&nbsp;บางซื่อ</option>
-              <option>&nbsp;บางนา</option>
-              <option>&nbsp;บางบาน</option>
-              <option>&nbsp;บางรัก</option>
-              <option>&nbsp;บางพลัด</option>
-              <option>&nbsp;บางเขน</option>
-              <option>&nbsp;บางแค</option>
-              <option>&nbsp;บึงทุ่ม</option>
-              <option>&nbsp;ปทุมวัน</option>
-              <option>&nbsp;ประเวศ</option>
-              <option>&nbsp;ป้อมปราบศัตรูพ่าย</option>
-              <option>&nbsp;พญาไท</option>
-              <option>&nbsp;พระนคร</option>
-              <option>&nbsp;พระโขนง</option>
-              <option>&nbsp;ภาษีเจริญ</option>
-              <option>&nbsp;มีนบุรี</option>
-              <option>&nbsp;ยานนาวา</option>
-              <option>&nbsp;ราชเทวี</option>
-              <option>&nbsp;ราษฎร์บูรณะ</option>
-              <option>&nbsp;ลาดกระบัง</option>
-              <option>&nbsp;ลาดพร้าว</option>
-              <option>&nbsp;วังทองหลาง</option>
-              <option>&nbsp;วัฒนา</option>
-              <option>&nbsp;สวนหลวง</option>
-              <option>&nbsp;สะพานสูง</option>
-              <option>&nbsp;สัมพันธวงศ์</option>
-              <option>&nbsp;สาทร</option>
-              <option>&nbsp;สายไหม</option>
-              <option>&nbsp;หนองจอก</option>
-              <option>&nbsp;หนองแขม</option>
-              <option>&nbsp;หลักสี่</option>
-              <option>&nbsp;ห้วยขวาง</option>
-            </select>
-            </div>
-            
           </div>
+        </div>
 
-          <br/>
+        <div className="mb-3">
+          {selectedCategory ? <span className="badge text-bg-warning me-2">{selectedCategory}</span> : <span className="badge text-bg-secondary me-2">ทุกหมวด</span>}
+          <span className="badge text-bg-light text-dark border">{selectedProvince}</span>
+          {selectedDistrict ? <span className="badge text-bg-light text-dark border ms-2">{selectedDistrict}</span> : null}
+        </div>
 
-          <div className="row " id="indownpage">
-
-                <label>บริการและพื้นที่ที่คุณกำลังเลือก:</label>
-
-                <div className="col-10"> 
-                    <input
-                      className="form-control"
-                      type="text"
-                      placeholder={`ทั้งหมด| ${selectedCategory}| ${selectedProvince} | ${selectedDistrict}`}
+        {filtered.length === 0 ? (
+          <div className="alert alert-secondary">ไม่พบช่างตามตัวกรองที่เลือก</div>
+        ) : (
+          filtered.map((provider) => (
+            <div className="card mb-3" key={provider.name}>
+              <div className="card-body">
+                <div className="row g-3 align-items-center">
+                  <div className="col-md-2 text-center">
+                    <img
+                      src="https://bootdey.com/img/Content/avatar/avatar7.png"
+                      alt={provider.name}
+                      className="rounded-circle"
+                      width="84"
+                      height="84"
                     />
+                  </div>
+                  <div className="col-md-7">
+                    <h3 className="h5">{provider.name}</h3>
+                    <p className="mb-1">
+                      <i className="fa-solid fa-location-dot me-2" />
+                      {provider.district}, {selectedProvince}
+                    </p>
+                    <p className="text-secondary mb-0">{provider.detail}</p>
+                  </div>
+                  <div className="col-md-3">
+                    <p className="mb-1">
+                      <i className="fa-solid fa-phone me-2" />
+                      {provider.phone}
+                    </p>
+                    <span className="badge text-bg-warning">{provider.category}</span>
+                  </div>
                 </div>
-
-                <div className="col-1"> 
-                    <button className="btn btn-success" onClick={handleResetClick}>
-                      รีเซ็ต
-                    </button>
-                </div>
-          </div>
-        </div>
-        <br />
-
-        <div className="container"> 
-
-            <div className="card cas">
-
-              <div className="card-body">
-                <center></center>
-              
-                <div className="row">
-                    <div className="row">
-                      <div className="col-md-2 col-sm-2">
-                                  <img
-                                    src="https://bootdey.com/img/Content/avatar/avatar7.png"
-                                    alt="user"
-                                    className="profile-photo-lg"
-                                    style={{ border: "1px solid black" }}
-                                  />
-                      </div>
-
-                      <div className="col-md-7 col-sm-7">
-                                  <h5>
-                                    <a href="a" className="profile-link">
-                                      <p>จารย์แดงเจ้าเก่า</p>
-                                    </a>
-                                  </h5>
-                                  <p>
-                                    <i className="fa-solid fa-location-dot"></i>กรุงเทพมหานคร
-                                  </p>
-                                  <p className="text-muted">
-                                    รายละเอียดผู้ให้บริการ งานช่างทั่วไป งานตกแต่ง งานพื้น
-                                    ผ่านงานรีโนเวท ออฟฟิศ ปรับปรุงงานระบบ
-                                    ใส่ใจการบริการหลังซ่อมแซม รับประกันความพึงพอใจของลูกค้า.
-                                  </p>
-                      </div>
-
-                      <div className="col-md-3 col-sm-3">
-                                  <p className="text-muted">
-                                    ช่องทางการติดต่อ <br />
-                                    <i className="fa-solid fa-phone"></i> 085-020-8678
-                                  </p>
-                                  <p className="text-muted">
-                                    รีวิว
-                                    <i className="fa-solid fa-star"></i>
-                                    <i className="fa-solid fa-star"></i>
-                                    <i className="fa-solid fa-star"></i>
-                                    <i className="fa-solid fa-star"></i>
-                                    <i className="fa-solid fa-star"></i>
-                                    (4.5)
-                                    <br />
-                                    <button
-                                      className="btn btn-warning pull-right"
-                                      style={{ marginTop: "5px" }}
-                                    >
-                                      รายละเอียดเพิ่มเติม
-                                    </button>
-                                  </p>
-                      </div>
-                    </div>
-                </div>
-              
               </div>
-
             </div>
-
-            <br />
-
-            <div className="card cas">
-
-              <div className="card-body">
-                <center></center>
-              
-                <div className="row">
-                    <div className="row">
-                      <div className="col-md-2 col-sm-2">
-                                  <img
-                                    src="https://bootdey.com/img/Content/avatar/avatar7.png"
-                                    alt="user"
-                                    className="profile-photo-lg"
-                                    style={{ border: "1px solid black" }}
-                                  />
-                      </div>
-
-                      <div className="col-md-7 col-sm-7">
-                                  <h5>
-                                    <a href="a" className="profile-link">
-                                      <p>จารย์แดงเจ้าเก่า</p>
-                                    </a>
-                                  </h5>
-                                  <p>
-                                    <i className="fa-solid fa-location-dot"></i>กรุงเทพมหานคร
-                                  </p>
-                                  <p className="text-muted">
-                                    รายละเอียดผู้ให้บริการ งานช่างทั่วไป งานตกแต่ง งานพื้น
-                                    ผ่านงานรีโนเวท ออฟฟิศ ปรับปรุงงานระบบ
-                                    ใส่ใจการบริการหลังซ่อมแซม รับประกันความพึงพอใจของลูกค้า.
-                                  </p>
-                      </div>
-
-                      <div className="col-md-3 col-sm-3">
-                                  <p className="text-muted">
-                                    ช่องทางการติดต่อ <br />
-                                    <i className="fa-solid fa-phone"></i> 085-020-8678
-                                  </p>
-                                  <p className="text-muted">
-                                    รีวิว
-                                    <i className="fa-solid fa-star"></i>
-                                    <i className="fa-solid fa-star"></i>
-                                    <i className="fa-solid fa-star"></i>
-                                    <i className="fa-solid fa-star"></i>
-                                    <i className="fa-solid fa-star"></i>
-                                    (4.5)
-                                    <br />
-                                    <button
-                                      className="btn btn-warning pull-right"
-                                      style={{ marginTop: "5px" }}
-                                    >
-                                      รายละเอียดเพิ่มเติม
-                                    </button>
-                                  </p>
-                      </div>
-                    </div>
-                </div>
-              
-              </div>
-
-            </div>
-
-            <br/>
-        
-        </div>
-
-      
-      
+          ))
+        )}
       </div>
     </>
-    
   );
 };
+
 export default Search;

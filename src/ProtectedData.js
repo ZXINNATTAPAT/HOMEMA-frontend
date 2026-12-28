@@ -1,40 +1,23 @@
-import React, { useState, useEffect } from "react";
-import Login from "./components/Loginpage";
-import { apiFetch } from "./api";
+import React, { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
+import PageSpinner from "./components/ui/PageSpinner";
+import { loadSession } from "./api";
 
 function ProtectedData({ children }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
+  const [status, setStatus] = useState("loading");
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-
-    if (!token) {
-      setError("No token found");
-      return;
-    }
-
-    apiFetch("/protected")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error("Error retrieving protected data");
-        }
-        return response.json();
-      })
-      .then((payload) => {
-        setData(payload);
-      })
-      .catch((err) => {
-        setError(err.message);
-      });
+    loadSession(true).then((session) => {
+      setStatus(session ? "ready" : "unauthenticated");
+    });
   }, []);
 
-  if (error) {
-    return <Login />;
+  if (status === "unauthenticated") {
+    return <Navigate to="/login" replace />;
   }
 
-  if (!data) {
-    return <div></div>;
+  if (status === "loading") {
+    return <PageSpinner label="กำลังตรวจสอบสิทธิ์..." />;
   }
 
   return children;

@@ -20,6 +20,8 @@ npm start
 
 - `REACT_APP_API_URL` — URL ของ API เช่น `http://localhost:5000` หรือ `https://homema-api.onrender.com`
 
+หน้าเว็บไม่เก็บ JWT ใน `localStorage` แล้ว ให้เรียก API ด้วย `credentials: "include"` และส่ง `X-CSRF-Token` จากค่าที่ `/login` หรือ `/protected` คืนมา
+
 ## Deploy บน Render
 
 ใช้ Static Site จาก repo นี้:

@@ -1,35 +1,48 @@
-import React from "react";
-import jwt_decode from "jwt-decode";
+import React, { useEffect, useState } from "react";
+import { Navigate } from "react-router-dom";
 import AccessDenied from "./AccessDenied";
-import Login from "./components/Loginpage";
+import PageSpinner from "./components/ui/PageSpinner";
+import { loadSession } from "./api";
 
 function isTechRole(role) {
   return String(role || "").toLowerCase().startsWith("tech");
 }
 
 const PrivateRoute = ({ children, allowedRole }) => {
-  const token = localStorage.getItem("token");
+  const [status, setStatus] = useState("loading");
 
-  if (!token) {
-    return <Login />;
+  useEffect(() => {
+    loadSession().then((session) => {
+      if (!session) {
+        setStatus("unauthenticated");
+        return;
+      }
+      const userRole = session.roles;
+      if (allowedRole === "admin" && userRole === "admin") {
+        setStatus("ok");
+        return;
+      }
+      if (allowedRole === "tech" && isTechRole(userRole)) {
+        setStatus("ok");
+        return;
+      }
+      setStatus("denied");
+    });
+  }, [allowedRole]);
+
+  if (status === "unauthenticated") {
+    return <Navigate to="/login" replace />;
   }
 
-  try {
-    const decodedToken = jwt_decode(token);
-    const userRole = decodedToken.roles;
-
-    if (allowedRole === "admin" && userRole === "admin") {
-      return children;
-    }
-
-    if (allowedRole === "tech" && isTechRole(userRole)) {
-      return children;
-    }
-
+  if (status === "denied") {
     return <AccessDenied />;
-  } catch (error) {
-    return <Login />;
   }
+
+  if (status === "loading") {
+    return <PageSpinner label="กำลังตรวจสอบสิทธิ์..." />;
+  }
+
+  return children;
 };
 
 export default PrivateRoute;

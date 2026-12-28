@@ -1,156 +1,130 @@
-import React, { useState, useEffect } from "react";
-import jwtDecode from "jwt-decode";
-import StatusTypeModal from "../components/StatusTypeModel";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import Navbar from "../components/Navbar";
-import { apiFetch } from "../api";
+import PageSpinner from "../components/ui/PageSpinner";
+import EmptyState from "../components/ui/EmptyState";
+import ErrorAlert from "../components/ui/ErrorAlert";
+import AppPagination from "../components/ui/AppPagination";
+import StatusBadge from "../components/ui/StatusBadge";
+import useLookups from "../hooks/useLookups";
+import { apiFetch, loadSession } from "../api";
+import { formatThaiDate } from "../utils/format";
 
 const UserReport = () => {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [showStatusTypeModal, setShowStatusTypeModal] = useState(false);
-
-  const [currentPage, setCurrentPage] = useState(0); // หน้าปัจจุบัน
-  const itemsPerPage = 10; // จำนวนงานต่อหน้า
-  const pageCount = Math.ceil(jobs.length / itemsPerPage); // จำนวนหน้า
-
-  const handleShowStatusTypeModal = () => {
-    setShowStatusTypeModal(true);
-  };
-
-  const handleCloseStatusTypeModal = () => {
-    setShowStatusTypeModal(false);
-  };
-  // Decode Token เพื่อรับข้อมูล username
-  const token = localStorage.getItem("token");
-  const decodedToken = jwtDecode(token);
-  const username = decodedToken.username;
+  const [error, setError] = useState("");
+  const [currentPage, setCurrentPage] = useState(0);
+  const [username, setUsername] = useState("");
+  const itemsPerPage = 10;
+  const { statusMap } = useLookups();
 
   useEffect(() => {
-    // ส่งคำขอ GET ไปยังเซิร์ฟเวอร์เพื่อรับรายการงานที่เป็นของคุณ
+    loadSession().then((session) => {
+      if (!session || !session.username) {
+        setError("ไม่พบข้อมูลผู้ใช้");
+        setLoading(false);
+        return;
+      }
+      setUsername(session.username);
+    });
+  }, []);
+
+  const pageCount = Math.ceil(jobs.length / itemsPerPage);
+  const pageJobs = jobs.slice(currentPage * itemsPerPage, (currentPage + 1) * itemsPerPage);
+
+  useEffect(() => {
+    if (!username) {
+      return;
+    }
+
     apiFetch(`/memlist/${username}`)
-      .then((response) => response.json())
-      .then((data) => {
-        console.log(data);
-        setJobs(data);
-        setLoading(false); // เมื่อรับข้อมูลเสร็จแล้วให้ปิดการโหลด
+      .then((response) => {
+        if (!response.ok) throw new Error("โหลดรายการงานไม่สำเร็จ");
+        return response.json();
       })
-      .catch((error) => {
-        console.error("เกิดข้อผิดพลาดในการรับข้อมูลงาน: " + error.message);
-        setLoading(false); // หากเกิดข้อผิดพลาดให้ปิดการโหลดเช่นกัน
-      });
+      .then((data) => {
+        setJobs(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        setError(err.message);
+      })
+      .finally(() => setLoading(false));
   }, [username]);
 
-  const thaiTimeOptions = {
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour12: false,
-    timeZone: "Asia/Bangkok", // กำหนดเป็นเวลาของไทย
-  };
   const handleDeleteClick = (jobId) => {
     window.Swal.fire({
-      title: "คุณต้องการลบงานนี้?",
+      title: "ต้องการลบงานนี้หรือไม่?",
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: "ใช่",
-      cancelButtonText: "ไม่",
+      confirmButtonText: "ลบงาน",
+      cancelButtonText: "ยกเลิก",
     }).then((result) => {
-      if (result.isConfirmed) {
-        apiFetch(`/job/${jobId}`, {
-          method: "DELETE",
-        })
-          .then((response) => response.json())
-          .then((data) => {
-            if (data.success) {
-              window.Swal.fire(
-                "Deleted!",
-                "The job has been deleted.",
-                "success"
-              );
-              const updatedJobs = jobs.filter((job) => job.job_id !== jobId);
-              setJobs(updatedJobs);
-            } else {
-              window.Swal.fire("Error", "Failed to delete the job.", "error");
-            }
-          });
-      }
+      if (!result.isConfirmed) return;
+      apiFetch(`/job/${jobId}`, { method: "DELETE" })
+        .then((response) => response.json())
+        .then((data) => {
+          if (data.success) {
+            setJobs((current) => current.filter((job) => job.job_id !== jobId));
+            window.Swal.fire("ลบแล้ว", "ลบรายการงานเรียบร้อย", "success");
+          } else {
+            window.Swal.fire("ผิดพลาด", "ลบงานไม่สำเร็จ", "error");
+          }
+        });
     });
   };
 
   return (
-    <> 
-    <Navbar />
-    <br/>
-    <div className="useredit-con container-fluid">
-      <div className="container">
-        <h2>รายการงานของคุณ</h2>
-      
-          {loading ? (
-            <p>Loading...</p>
-          ) : (
-            <div class="table-responsive">
-              <table
-                className="table table-bordered"
-                style={{ width: "100%", textAlign: "center" }}
-              >
+    <>
+      <Navbar />
+      <div className="container py-4">
+        <div className="d-flex justify-content-between align-items-center mb-3">
+          <h1 className="h3 mb-0">รายการงานของคุณ</h1>
+          <Link to="/mainproblem" className="btn btn-warning">
+            แจ้งงานใหม่
+          </Link>
+        </div>
+        <ErrorAlert message={error} />
+        {loading ? (
+          <PageSpinner />
+        ) : jobs.length === 0 ? (
+          <EmptyState title="ยังไม่มีรายการงาน">
+            <Link to="/mainproblem">เริ่มแจ้งงานซ่อม</Link>
+          </EmptyState>
+        ) : (
+          <>
+            <div className="table-responsive bg-white rounded shadow-sm">
+              <table className="table table-hover table-striped align-middle mb-0">
                 <thead>
                   <tr>
-                    {/* <th>ID</th> */}
                     <th>ผู้แจ้ง</th>
                     <th>เบอร์โทรศัพท์</th>
-                    {/* <th>เบอร์โทรศัพท์สำรอง</th> */}
                     <th>สถานที่</th>
                     <th>รายละเอียด</th>
                     <th>วันที่</th>
                     <th>เวลา</th>
-                    <th>
-                      สถานะงาน
-                      <i
-                        class="fa-solid fa-circle-info"
-                        onClick={handleShowStatusTypeModal}
-                        style={{ marginLeft: "5px" }}
-                      ></i>
-                    </th>
-                    {/* <th>
-                      ประเภทงาน
-                      <i
-                        class="fa-solid fa-circle-info"
-                        onClick={handleShowJobTypeModal}
-                        style={{ marginLeft: "5px" }}
-                      ></i>
-                    </th> */}
-                    {/* <th>ชื่อช่างผู้รับงาน</th>
-                    <th>image</th> */}
-                    <th>Action</th>
+                    <th>สถานะงาน</th>
+                    <th>จัดการ</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {jobs
-                    .slice(currentPage * itemsPerPage, (currentPage + 1) * itemsPerPage)
-                    .map((job) => (
+                  {pageJobs.map((job) => (
                     <tr key={job.job_id}>
-                      {/* <td>{job.job_id}</td> */}
                       <td>{job.member_username}</td>
                       <td>{job.job_tel}</td>
-                      {/* <td>{job.job_backup_tel}</td> */}
                       <td>{job.job_location}</td>
                       <td>{job.job_details}</td>
-                      <td>
-                        {new Intl.DateTimeFormat("th-TH", thaiTimeOptions).format(
-                          new Date(job.job_assign_date)
-                        )}
-                      </td>
+                      <td>{formatThaiDate(job.job_assign_date)}</td>
                       <td>{job.job_assign_time}</td>
-                      <td>{job.status_id}</td>
-                      {/* <td>{job.job_type_id}</td> */}
-                      {/* <td>{job.technicial_username}</td> */}
-                      {/* <td>{job.img_url}</td> */}
+                      <td>
+                        <StatusBadge id={job.status_id} name={statusMap[job.status_id]} />
+                      </td>
                       <td>
                         <button
-                          className="btn btn-danger"
+                          className="btn btn-outline-danger btn-sm text-nowrap"
                           onClick={() => handleDeleteClick(job.job_id)}
                         >
-                          Cancel
+                          ลบงาน
                         </button>
                       </td>
                     </tr>
@@ -158,35 +132,13 @@ const UserReport = () => {
                 </tbody>
               </table>
             </div>
-          )} 
-          <br/>
-          <ul className="pagination">
-            <li className="page-item">
-              <button className="page-link" onClick={() => setCurrentPage(currentPage - 1)}>ก่อนหน้า</button>
-            </li> 
-            {Array.from({ length: pageCount }, (_, i) => (
-              <li key={i} className={`page-item ${currentPage === i ? 'active' : ''}`}>
-                <button className="page-link" onClick={() => setCurrentPage(i)}>{i + 1}</button>
-              </li>
-            ))}
-            <li className="page-item">
-            <button className="page-link" onClick={() => setCurrentPage(currentPage + 1)}>ถัดไป</button>
-          </li>
-        </ul>
-
-        </div> 
-
-       
-      
-          <StatusTypeModal
-            show={showStatusTypeModal}
-            handleClose={handleCloseStatusTypeModal}
-          />
-      
-     
-    </div>
+            <div className="mt-3">
+              <AppPagination page={currentPage} pageCount={pageCount} onPageChange={setCurrentPage} />
+            </div>
+          </>
+        )}
+      </div>
     </>
-   
   );
 };
 
